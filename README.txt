@@ -1,7 +1,7 @@
 RETROHUB - VERSÃO COM UPLOAD LOCAL
 
 1. Abra admin.html pelo site publicado.
-2. Entre com a senha inicial: retro123
+2
 3. Informe o nome e console.
 4. Clique em Capa do jogo e escolha uma imagem.
 5. Clique em Arquivo do jogo / ROM e escolha um arquivo que você tenha direito de utilizar.
