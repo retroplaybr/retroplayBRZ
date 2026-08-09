@@ -1,15 +1,19 @@
-RETROHUB - VERSÃO COM UPLOAD LOCAL
+RETROHUB - MENU + ADMIN + PLAYER
 
-1. Abra admin.html pelo site publicado.
-2
-3. Informe o nome e console.
-4. Clique em Capa do jogo e escolha uma imagem.
-5. Clique em Arquivo do jogo / ROM e escolha um arquivo que você tenha direito de utilizar.
-6. Clique em Adicionar jogo.
-7. Abra o site, escolha o console e clique no jogo.
+Arquivos:
+- index.html: menu principal e bibliotecas
+- admin.html: cadastro de jogos
+- player.html: abre os jogos no EmulatorJS quando o sistema é compatível
 
-IMPORTANTE:
-- Esta versão usa IndexedDB. Capa e ROM ficam armazenadas no MESMO navegador/aparelho.
-- O GitHub Pages não recebe esses arquivos e outros usuários/aparelhos não os verão.
-- Para um catálogo compartilhado/publicado para todos, será necessário um backend/armazenamento online e autenticação real.
-- GameCube ainda precisa de um player separado.
+Como testar:
+1. Publique a pasta em um servidor HTTP/HTTPS (não abra apenas com file://).
+2. Entre em admin.html. Senha inicial: retro123
+3. Cadastre nome, console, capa e uma URL DIRETA para a ROM que você tenha direito de utilizar.
+4. Volte ao menu, abra o console e clique no jogo.
+
+Suporte configurado neste player:
+NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64, Nintendo DS e Nintendo 3DS.
+3DS exige suporte a threads/SharedArrayBuffer e cabeçalhos adequados no servidor.
+GameCube ainda não está conectado a este player.
+
+Observação: o catálogo usa localStorage, portanto os cadastros ficam apenas no navegador em que foram feitos. Para um site público com Admin central, é necessário banco de dados + armazenamento de arquivos + autenticação no servidor.
