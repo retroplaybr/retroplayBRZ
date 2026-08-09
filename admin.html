@@ -31,12 +31,12 @@
         </select></div>
       </div>
       <div class="row">
-        <div class="field"><label>URL da capa</label><input id="cover" placeholder="https://.../capa.jpg"></div>
-        <div class="field"><label>URL DIRETA da ROM hospedada</label><input id="rom" placeholder="https://.../jogo.smc"></div>
+        <div class="field"><label>Capa do jogo</label><input id="coverFile" type="file" accept="image/*"></div>
+        <div class="field"><label>Arquivo do jogo / ROM</label><input id="romFile" type="file" accept=".nes,.sfc,.smc,.gba,.gb,.gbc,.nds,.n64,.z64,.v64,.3ds,.cci,.cxi,.zip,.7z,.iso,.gcm"></div>
       </div>
       <div class="actions"><button id="addBtn">Adicionar jogo</button><button class="secondary" id="clearBtn">Limpar campos</button></div>
       <div class="msg" id="formMsg"></div>
-      <div class="note">A URL precisa apontar diretamente para o arquivo da ROM, não para uma página de download. Para o emulador funcionar, abra/publice o site por HTTP/HTTPS. O catálogo desta versão continua salvo somente neste navegador.</div>
+      <div class="note">Agora você escolhe a capa e a ROM diretamente do computador. Os arquivos ficam salvos neste navegador usando armazenamento local (IndexedDB). Eles não são enviados ao GitHub e não aparecem automaticamente em outros aparelhos.</div>
     </div>
 
     <div class="panel" style="margin-top:18px">
@@ -52,25 +52,46 @@
   </section>
 </div>
 <script>
-const KEY='retrohub_games_v1', PASSKEY='retrohub_admin_pass_v1';
+const KEY='retrohub_games_v2', PASSKEY='retrohub_admin_pass_v1';
+const DB='retrohub_files_v1', STORE='files';
 const $=id=>document.getElementById(id);
 const getPass=()=>localStorage.getItem(PASSKEY)||'retro123';
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return[]}};
 const save=x=>localStorage.setItem(KEY,JSON.stringify(x));
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function putFile(key,file){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(file,key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
+async function getFile(key){const db=await openDB();return new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).get(key);r.onsuccess=()=>{db.close();resolve(r.result)};r.onerror=()=>{db.close();reject(r.error)}})}
+async function delFile(key){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
 function showAdmin(){ $('loginView').classList.add('hidden'); $('adminView').classList.remove('hidden'); render(); }
 $('loginBtn').onclick=()=>{ if($('password').value===getPass()){sessionStorage.setItem('retrohub_admin_ok','1');showAdmin()}else $('loginMsg').textContent='Senha incorreta.' };
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
 $('logoutBtn').onclick=()=>{sessionStorage.removeItem('retrohub_admin_ok');location.reload()};
-function clearForm(){['gameName','cover','rom'].forEach(x=>$(x).value='');$('system').selectedIndex=0}
+function clearForm(){['gameName','coverFile','romFile'].forEach(x=>$(x).value='');$('system').selectedIndex=0}
 $('clearBtn').onclick=clearForm;
-$('addBtn').onclick=()=>{
-  const name=$('gameName').value.trim(),system=$('system').value,cover=$('cover').value.trim(),rom=$('rom').value.trim();
+$('addBtn').onclick=async()=>{
+  const name=$('gameName').value.trim(),system=$('system').value,cover=$('coverFile').files[0],rom=$('romFile').files[0];
   if(!name){$('formMsg').textContent='Digite o nome do jogo.';return}
-  const games=load();games.push({id:Date.now(),name,system,cover,rom});save(games);clearForm();$('formMsg').textContent='Jogo adicionado ao catálogo.';render();
+  if(!rom){$('formMsg').textContent='Escolha o arquivo do jogo/ROM.';return}
+  const btn=$('addBtn');btn.disabled=true;btn.textContent='Salvando...';$('formMsg').textContent='Salvando arquivos no navegador...';
+  try{
+    const id=Date.now();
+    const romKey='rom_'+id, coverKey=cover?'cover_'+id:null;
+    await putFile(romKey,rom); if(cover) await putFile(coverKey,cover);
+    const games=load();games.push({id,name,system,romKey,coverKey,romName:rom.name,coverName:cover?.name||''});save(games);
+    clearForm();$('formMsg').textContent='Jogo adicionado. Agora clique em “Abrir site” para jogar.';await render();
+  }catch(err){console.error(err);$('formMsg').textContent='Não foi possível salvar. O navegador pode estar sem espaço para este arquivo.'}
+  finally{btn.disabled=false;btn.textContent='Adicionar jogo'}
 };
-function esc(s=''){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function render(){const games=load();$('count').textContent=`${games.length} jogo${games.length===1?'':'s'}`;$('games').innerHTML=games.length?games.map(g=>`<div class="game"><img class="cover" src="${esc(g.cover)||'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2256%22 height=%2270%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%23172b3e%22/%3E%3C/svg%3E'}"><div><strong>${esc(g.name)}</strong><br><small>${esc(g.system)}${g.rom?' • link configurado':''}</small></div><button class="danger" onclick="removeGame(${g.id})">Excluir</button></div>`).join(''):'<div class="note">Nenhum jogo cadastrado ainda.</div>'}
-window.removeGame=id=>{save(load().filter(g=>g.id!==id));render()};
+function esc(s=''){return String(s).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]||c))}
+async function render(){
+ const games=load();$('count').textContent=`${games.length} jogo${games.length===1?'':'s'}`;
+ if(!games.length){$('games').innerHTML='<div class="note">Nenhum jogo cadastrado ainda.</div>';return}
+ const rows=[];
+ for(const g of games){let coverUrl='';if(g.coverKey){try{const f=await getFile(g.coverKey);if(f)coverUrl=URL.createObjectURL(f)}catch{}}
+ rows.push(`<div class="game"><img class="cover" src="${coverUrl}" onerror="this.style.visibility='hidden'"><div><strong>${esc(g.name)}</strong><br><small>${esc(g.system)} • ${esc(g.romName||'ROM salva')}</small></div><button class="danger" onclick="removeGame(${g.id})">Excluir</button></div>`)}
+ $('games').innerHTML=rows.join('')
+}
+window.removeGame=async id=>{const games=load();const g=games.find(x=>x.id===id);if(g){if(g.romKey)await delFile(g.romKey).catch(()=>{});if(g.coverKey)await delFile(g.coverKey).catch(()=>{})}save(games.filter(x=>x.id!==id));render()};
 $('changePass').onclick=()=>{const p=$('newPass').value;if(p.length<6){$('passMsg').textContent='Use pelo menos 6 caracteres.';return}localStorage.setItem(PASSKEY,p);$('newPass').value='';$('passMsg').textContent='Senha local alterada.'};
 if(sessionStorage.getItem('retrohub_admin_ok')==='1')showAdmin();
 </script>
